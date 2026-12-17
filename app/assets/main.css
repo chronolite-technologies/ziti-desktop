@@ -1,0 +1,759 @@
+:root {
+  /* One spacing scale for the whole app: between page sections, inside a
+     card, between items of a row. */
+  --space-section: 1.5rem;
+  --space-block: 1rem;
+  --space-inline: 0.5rem;
+}
+body {
+  margin: 0;
+  background: var(--prm-bg);
+  color: var(--prm-fg);
+  font-family: var(--prm-font-sans);
+}
+a {
+  color: inherit;
+}
+/* The window has no system frame: draw a thin border around the shell. */
+.ui-shell {
+  box-sizing: border-box;
+  border: 1px solid var(--prm-border);
+}
+.scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  /* Always show the scrollbar so the layout does not shift when content
+     grows; the left padding matches its width and keeps the page centred. */
+  overflow-y: scroll;
+  padding-left: 10px;
+}
+/* Thin scrollbar with a fixed width; the WebKitGTK default widens on hover. */
+.scroll::-webkit-scrollbar {
+  width: 10px;
+}
+.scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--prm-border) padding-box;
+}
+.scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--prm-fg-muted) padding-box;
+}
+.page {
+  max-width: 64rem;
+  margin-inline: auto;
+  padding: 1.5rem;
+}
+.titlebar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  height: 2.75rem;
+  /* Keep the full height when the page below overflows. */
+  flex-shrink: 0;
+  padding-inline: 1rem 0;
+  background: var(--prm-bg-elevated);
+  border-bottom: 1px solid var(--prm-border-subtle);
+  user-select: none;
+}
+.titlebar__name,
+.power__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+}
+.titlebar__logo {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 0.25rem;
+  /* The text line box is taller than the capitals; lift the logo onto
+     their optical centre. */
+  transform: translateY(-1px);
+}
+.titlebar nav {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex: 1;
+}
+.titlebar nav a {
+  text-decoration: none;
+  color: var(--prm-fg-muted, inherit);
+}
+.titlebar nav {
+  align-self: stretch;
+}
+.titlebar nav a {
+  display: inline-flex;
+  /* Trim the line box to the capital height, so the label sits on the
+     optical centre whatever ascent and descent the font reports. */
+  text-box: trim-both cap alphabetic;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  box-sizing: border-box;
+  /* Equal top and bottom borders keep the label on the vertical centre of
+     the title bar; only the bottom one turns visible when active. */
+  border-block: 2px solid transparent;
+  line-height: 1;
+}
+/* Invisible bold copy of the label: each link keeps the width of its bold
+   (active) form, so switching pages does not shift the nav. */
+.titlebar nav a::after {
+  content: attr(data-label);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+  user-select: none;
+  pointer-events: none;
+}
+.titlebar nav a.nav-current {
+  color: var(--prm-fg);
+  font-weight: 600;
+  border-bottom-color: var(--prm-primary);
+}
+.titlebar__controls {
+  display: flex;
+  height: 100%;
+}
+.titlebar__controls button {
+  width: 2.75rem;
+  border: none;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  color: var(--prm-fg-muted);
+  cursor: pointer;
+}
+.titlebar__controls button:focus-visible {
+  outline-offset: -2px;
+}
+.titlebar__controls button:hover {
+  background: var(--prm-bg-muted);
+}
+.titlebar__controls .titlebar__close:hover {
+  background: var(--prm-danger);
+  color: var(--prm-danger-fg);
+}
+.settings,
+.status,
+.activity {
+  display: grid;
+  gap: var(--space-section);
+  width: 100%;
+}
+:focus-visible {
+  outline: 2px solid var(--prm-border-focus);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+html.disable-transitions *,
+html.disable-transitions *::before,
+html.disable-transitions *::after {
+  transition: none !important;
+}
+html.disable-animations *,
+html.disable-animations *::before,
+html.disable-animations *::after {
+  animation: none !important;
+}
+
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  /* Same height on every page, with or without action buttons. */
+  min-height: 2.25rem;
+}
+.page-head > .muted,
+.page-head .muted {
+  margin: 0;
+}
+/* Page titles stay in the document outline for screen readers; the active
+   nav link already names the page. */
+.page-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.card-title {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.muted {
+  margin: 0.25rem 0 0;
+  color: var(--prm-fg-muted);
+  font-size: var(--prm-text-sm);
+}
+.nowrap {
+  white-space: nowrap;
+}
+/* Content card of every page: same padding and spacing everywhere. */
+.panel.panel {
+  display: grid;
+  gap: var(--space-block);
+  padding: var(--space-block);
+}
+.overlap .overlap__body {
+  margin: 0.5rem 0 0.75rem;
+  color: var(--prm-fg);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.chips code {
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: var(--prm-bg-muted);
+  color: var(--prm-fg);
+  font-size: var(--prm-text-sm);
+}
+.identity__title {
+  min-width: 0;
+}
+.identity__title h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.identity__file,
+.identity__auth {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.service__name {
+  font-weight: 600;
+}
+.service__addr {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.addr-link {
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.service__addr .addr-link code {
+  color: var(--prm-primary);
+}
+.addr-link:hover code {
+  text-decoration: underline;
+}
+.service__addr code {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--prm-fg-muted);
+  font-size: var(--prm-text-sm);
+}
+.service__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+/* Identities page */
+.id-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.id-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-block);
+}
+
+.id-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1rem;
+  align-items: center;
+  font-size: var(--prm-text-sm);
+}
+.id-row__text {
+  display: flex;
+  gap: 0.5rem;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.form-error {
+  color: var(--prm-danger, #c62828);
+}
+
+/* Activity page */
+.activity__panel {
+  display: grid;
+  gap: var(--space-block);
+  margin-top: var(--space-block);
+}
+.activity__tools {
+  display: flex;
+  gap: var(--space-inline);
+  align-items: center;
+}
+.activity__hint {
+  margin: 0;
+}
+.activity__filter {
+  flex: 1;
+}
+.log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--prm-text-sm);
+}
+.log__row {
+  display: grid;
+  /* minmax(0, ...) keeps long names and service lists inside their column */
+  grid-template-columns: 8.5rem minmax(0, 12rem) minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: baseline;
+  padding: 0.375rem 0;
+  border-top: 1px solid var(--prm-border);
+}
+/* Service log rows show only a short level badge in the middle column. */
+.log__row--journal {
+  grid-template-columns: 8.5rem 3.5rem minmax(0, 1fr);
+}
+.log__row:first-child {
+  border-top: 0;
+}
+.log__time {
+  color: var(--prm-fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.log__who {
+  justify-self: start;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Service log text takes the tone of its level badge. */
+.log__msg--danger {
+  color: var(--prm-danger-text);
+}
+.log__msg--warning {
+  color: var(--prm-warning-text);
+}
+.log__msg--neutral {
+  color: var(--prm-fg-muted);
+}
+.log__msg {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.id-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-inline);
+}
+.id-add .form-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+.id-add__file {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  height: 2.25rem;
+  padding: 0 0.875rem;
+  border: 1px dashed var(--prm-border);
+  border-radius: 0.5rem;
+  font-size: var(--prm-text-sm);
+  color: var(--prm-fg-muted);
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+.id-add__file:hover,
+.id-add__file:focus-within {
+  border-color: var(--prm-primary);
+  color: var(--prm-fg);
+  background: var(--prm-bg-muted);
+}
+.id-add__file:focus-within {
+  outline: 2px solid var(--prm-primary);
+  outline-offset: 2px;
+}
+.id-add__file--picked {
+  border-style: solid;
+  color: var(--prm-primary);
+}
+.id-add__file-text {
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.id-add__name {
+  width: 12rem;
+}
+/* The add form sits in the page head between the summary and the Tunnel toggle. */
+.page-head__add {
+  margin-inline-start: auto;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Identity sub page title. */
+.identity__name {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+/* Identity sub page: a narrow column with a breadcrumb head. */
+.detail {
+  display: grid;
+  gap: var(--space-section);
+  width: 100%;
+}
+.detail__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.detail__title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.back-button {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--prm-border);
+  border-radius: 999px;
+  color: var(--prm-fg-muted);
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.back-button:hover {
+  border-color: var(--prm-primary);
+  background: var(--prm-bg-muted);
+  color: var(--prm-fg);
+}
+.service-grid {
+  display: grid;
+  gap: var(--space-section);
+  /* At most two columns; each column is at least 20rem wide. */
+  grid-template-columns: repeat(auto-fill, minmax(max(20rem, calc((100% - var(--space-section)) / 2)), 1fr));
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.service-grid > li {
+  min-width: 0;
+}
+.service-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-block);
+  height: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+}
+.service-card .service__addr {
+  display: grid;
+  gap: 0.375rem;
+}
+.service-card .service__addr code {
+  line-height: 1.25rem;
+}
+.service-card .addr-link {
+  display: block;
+  width: 100%;
+  text-align: start;
+}
+.service-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.service-card__head .service__name {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.service-card__head .service__meta {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.identity__controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-block);
+}
+/* Status list: the name link covers the whole row; switch and button sit
+   above it and stay separate targets. */
+.id-list {
+  display: grid;
+  gap: 0.75rem;
+}
+.id-row {
+  position: relative;
+  /* Keep the row at its content height, so a third text line never overflows the border. */
+  flex-shrink: 0;
+  min-height: 4rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--prm-border-subtle);
+  border-radius: 0.625rem;
+  background: var(--prm-bg);
+  transition: border-color 0.15s, background 0.15s;
+}
+.id-row:hover {
+  border-color: var(--prm-border);
+}
+.id-row:hover {
+  background: var(--prm-bg-muted);
+}
+.id-row__link {
+  font-weight: 600;
+  color: inherit;
+  text-decoration: none;
+}
+.id-row__link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.id-row__action {
+  position: relative;
+  z-index: 1;
+}
+.id-row__login {
+  font-size: var(--prm-text-sm);
+}
+.id-row__chevron {
+  color: var(--prm-fg-muted);
+}
+
+/* Separate the meta items of a status row with a dot. */
+.id-row__meta > .muted + .muted::before {
+  content: '·';
+  margin-inline-end: 1rem;
+}
+
+/* Power toggle: a square 32px icon button. Off is a plain outlined button,
+   on is a soft accent tint with an accent icon. */
+.power {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--prm-fg);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.power__knob {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--prm-border);
+  background: var(--prm-bg);
+  color: var(--prm-fg-muted);
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 100ms ease;
+}
+
+.power:hover:not(:disabled) .power__knob {
+  background: var(--prm-bg-muted);
+  border-color: var(--prm-fg-muted);
+  color: var(--prm-fg);
+}
+
+.power--on .power__knob {
+  background: color-mix(in srgb, var(--prm-accent) 16%, var(--prm-bg));
+  border-color: color-mix(in srgb, var(--prm-accent) 50%, transparent);
+  color: var(--prm-accent);
+}
+
+.power--on:hover:not(:disabled) .power__knob {
+  background: color-mix(in srgb, var(--prm-accent) 26%, var(--prm-bg));
+  border-color: var(--prm-accent);
+  color: var(--prm-accent);
+}
+
+.power:active:not(:disabled) .power__knob {
+  transform: scale(0.94);
+}
+
+.power:focus-visible {
+  outline: none;
+}
+
+.power:focus-visible .power__knob {
+  outline: 2px solid var(--prm-border-focus);
+  outline-offset: 2px;
+}
+
+.power:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* The Tunnel toggle in the page head is the main control: larger knob. */
+.power--tunnel .power__knob {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.power--tunnel .power__knob svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Square icon button, same shape as the power toggle. The danger variant
+   turns red on hover. */
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border-radius: 0.5rem;
+  border: 1px solid var(--prm-border);
+  background: var(--prm-bg);
+  color: var(--prm-fg-muted);
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 100ms ease;
+}
+
+.icon-btn:hover {
+  background: var(--prm-bg-muted);
+  border-color: var(--prm-fg-muted);
+  color: var(--prm-fg);
+}
+
+.icon-btn--danger:hover {
+  background: color-mix(in srgb, var(--prm-danger) 14%, var(--prm-bg));
+  border-color: color-mix(in srgb, var(--prm-danger) 55%, transparent);
+  color: var(--prm-danger-text, var(--prm-danger));
+}
+
+.icon-btn:active {
+  transform: scale(0.94);
+}
+
+.icon-btn:focus-visible {
+  outline: 2px solid var(--prm-border-focus);
+  outline-offset: 2px;
+}
+
+/* Status dot in the top right corner of every power toggle: green while on,
+   grey while off. */
+.power__knob {
+  position: relative;
+}
+
+.power__knob::after {
+  content: '';
+  position: absolute;
+  top: -0.25rem;
+  right: -0.25rem;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--prm-fg-muted);
+  box-shadow: 0 0 0 2px var(--prm-bg);
+  transition: background-color 150ms ease;
+}
+
+.power--on .power__knob::after {
+  background: var(--prm-success);
+}
+
+/* The plus of the add button uses the accent colour so it stands out. */
+.id-add__plus {
+  color: var(--prm-primary);
+}
+
+/* Vertical centring of text in controls. The font stack falls back to a
+   system font when Inter is missing, and fonts like Noto Sans reserve more
+   space above the glyphs than below, so flex centring places the text too
+   high. `text-box` trims the line box to cap height and baseline, which
+   centres the visible letters for any font. It applies to block containers
+   only, so it sits on the text span inside each flex control (`.txt`), not
+   on the control itself. */
+.txt,
+.id-add__file-text,
+.power__label,
+.titlebar nav a,
+.titlebar__name {
+  text-box: trim-both cap alphabetic;
+}
+.txt {
+  display: block;
+}
+/* The trimmed span is shorter than a line box and clips descenders when it
+   hides overflow; equal padding restores the height and keeps the centre. */
+.txt,
+.id-add__file-text {
+  padding-block: 0.2em;
+}
+/* Inputs ignore `text-box`, so the value and placeholder move down by the
+   gap between the font's ascender space and descender space. */
+.detail__search input,
+.activity__filter input {
+  padding-block-start: 0.15em;
+}

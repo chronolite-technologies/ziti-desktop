@@ -1,0 +1,39 @@
+{
+  "Success": true,
+  "Code": 0,
+  "Data": {
+    "Duration": 1000,
+    "ServiceVersion": { "BuildDate": "2025-11-20T10:00:00Z", "Revision": "abc1234", "Version": "v1.22.1" },
+    "Identities": [
+      {
+        "Name": "ops-user",
+        "Identifier": "/opt/openziti/etc/identities/ops-user.json",
+        "FingerPrint": "f1",
+        "Active": true,
+        "Loaded": true,
+        "NeedsExtAuth": true,
+        "ExtAuthProviders": ["infomaniak"],
+        "MfaEnabled": false,
+        "MfaNeeded": false,
+        "Services": []
+      },
+      {
+        "Name": "old-network",
+        "Identifier": "/opt/openziti/etc/identities/old-network.json",
+        "FingerPrint": "f2",
+        "Active": true,
+        "Loaded": true,
+        "NeedsExtAuth": false,
+        "MfaNeeded": false,
+        "Services": [
+          {
+            "Id": "s1",
+            "Name": "wildcard-cloud",
+            "Addresses": [{ "IsHost": true, "HostName": "*.corp.example" }],
+            "Ports": [{ "Low": 443, "High": 443 }]
+          }
+        ]
+      }
+    ]
+  }
+}

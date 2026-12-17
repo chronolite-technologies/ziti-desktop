@@ -1,0 +1,15 @@
+{
+  "identifier": "default",
+  "description": "Local window access and window controls for the custom title bar; no filesystem or network plugins.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize"
+  ]
+}

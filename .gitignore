@@ -1,0 +1,10 @@
+node_modules/
+.nuxt/
+.output/
+.env
+.env.*
+!.env.example
+src-tauri/target/
+.DS_Store
+dist
+src-tauri/gen/

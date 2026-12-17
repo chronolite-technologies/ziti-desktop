@@ -1,0 +1,20 @@
+minimumReleaseAge: 4320
+packages: []
+# Portable security fixes; remove after supported parents adopt corrected releases.
+overrides:
+  '@eslint/config-array@0.23.5>minimatch': 11.0.8
+  '@typescript-eslint/typescript-estree@8.72.2>minimatch': 11.0.8
+  '@vercel/nft@1.11.1>glob': 14.0.6
+  eslint@10.14.0>minimatch: 11.0.8
+  glob@14.0.6>minimatch: 11.0.8
+  micromark-extension-math@3.1.0>katex: 0.18.10
+  # Pin the Nitro release whose reviewed NFT and glob chain the scoped entries patch.
+  # Without it, a fresh resolution picks a newer Nitro and the glob patch matches nothing.
+  nitropack: 2.13.6
+  nitropack@2.13.6>@vercel/nft: 1.11.1
+  readdir-glob@3.0.0>minimatch: 11.0.8
+
+patchedDependencies:
+  glob@14.0.6: patches/glob@14.0.6.patch
+
+onlyBuiltDependencies: []
