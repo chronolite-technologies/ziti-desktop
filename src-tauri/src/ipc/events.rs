@@ -9,7 +9,11 @@ use std::time::{Duration, Instant};
 use super::model::Event;
 
 /// Default event socket on Linux and macOS (`ziti-edge-tunnel.c:162-170`).
+#[cfg(unix)]
 pub const DEFAULT_EVENT_SOCKET: &str = "/tmp/.ziti/ziti-edge-tunnel-event.sock";
+/// Default event pipe on Windows (`ziti-edge-tunnel.c:162-170`).
+#[cfg(windows)]
+pub const DEFAULT_EVENT_SOCKET: &str = r"\\.\pipe\ziti-edge-tunnel-event.sock";
 
 /// Upper bound of one event line; longer lines are skipped.
 const MAX_EVENT_BYTES: usize = 1024 * 1024;

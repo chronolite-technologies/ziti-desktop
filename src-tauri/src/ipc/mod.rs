@@ -7,3 +7,5 @@ pub mod events;
 pub mod expiry;
 pub mod health;
 pub mod model;
+#[cfg(windows)]
+mod pipe;
