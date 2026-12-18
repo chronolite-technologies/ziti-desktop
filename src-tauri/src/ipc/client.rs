@@ -14,7 +14,11 @@ use super::expiry::{self, LoginExpiry};
 use super::model::{IdentityInfo, IdentityList, Reply, TunnelStatus};
 
 /// Default command socket on Linux and macOS (`ziti-edge-tunnel.c:162-170`).
+#[cfg(unix)]
 pub const DEFAULT_COMMAND_SOCKET: &str = "/tmp/.ziti/ziti-edge-tunnel.sock";
+/// Default command pipe on Windows (`ziti-edge-tunnel.c:162-170`).
+#[cfg(windows)]
+pub const DEFAULT_COMMAND_SOCKET: &str = r"\\.\pipe\ziti-edge-tunnel.sock";
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 /// Upper bound of one reply line; a status with many identities stays far below it.
@@ -150,6 +154,7 @@ const DAEMON_USER: &str = "ziti";
 pub struct Client {
     socket: PathBuf,
     /// Owners the socket and its directory may have, see [`daemon_uids`].
+    #[cfg_attr(windows, allow(dead_code))]
     trusted_uids: Vec<u32>,
 }
 
@@ -184,11 +189,29 @@ impl Client {
         read_reply(std::io::Read::take(reader, MAX_REPLY_BYTES))
     }
 
-    #[cfg(not(unix))]
-    pub fn send(&self, _request: &Request) -> Result<Value, IpcError> {
-        Err(IpcError::Protocol(
-            "named pipe transport not implemented".into(),
-        ))
+    /// Send one request over the named pipe and return the `Data` field of a
+    /// successful reply.
+    ///
+    /// Pipe reads have no timeout, so the exchange runs on a worker thread.
+    /// After `TIMEOUT` the call fails; the worker ends when the daemon closes
+    /// the pipe.
+    #[cfg(windows)]
+    pub fn send(&self, request: &Request) -> Result<Value, IpcError> {
+        use std::io::Read;
+        let mut pipe = super::pipe::connect(&self.socket, std::time::Instant::now() + TIMEOUT)?;
+        let mut payload = request.to_json().to_string();
+        payload.push('\n');
+        let (done, result) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let reply = pipe
+                .write_all(payload.as_bytes())
+                .map_err(IpcError::from)
+                .and_then(|()| read_reply((&pipe).take(MAX_REPLY_BYTES)));
+            let _ = done.send(reply);
+        });
+        result
+            .recv_timeout(TIMEOUT)
+            .unwrap_or_else(|_| Err(std::io::Error::from(std::io::ErrorKind::TimedOut).into()))
     }
 
     pub fn status(&self) -> Result<TunnelStatus, IpcError> {
@@ -237,6 +260,24 @@ impl Client {
             .map(str::to_owned)
             .ok_or_else(|| IpcError::Protocol("reply holds no login url".into()))
     }
+}
+
+/// Connect to the event socket of the daemon after the same owner checks as
+/// [`Client::send`].
+#[cfg(unix)]
+pub fn connect_events(socket: &Path) -> Result<impl std::io::Read, IpcError> {
+    let trusted_uids = daemon_uids();
+    verify_socket_owner(socket, &trusted_uids)?;
+    let stream = std::os::unix::net::UnixStream::connect(socket)?;
+    verify_peer(&stream, &trusted_uids)?;
+    Ok(stream)
+}
+
+/// Connect to the event pipe of the daemon after the owner check of
+/// [`Client::send`].
+#[cfg(windows)]
+pub fn connect_events(socket: &Path) -> Result<impl std::io::Read, IpcError> {
+    super::pipe::connect(socket, std::time::Instant::now() + TIMEOUT)
 }
 
 /// Return the uids a daemon socket may belong to: root, and the daemon
