@@ -24,7 +24,7 @@ use ipc::expiry::EXPIRY_CACHE;
 use ipc::model::{is_authenticated, IdentityInfo, TunnelStatus};
 use settings::{Settings, SettingsStore};
 use std::collections::HashMap;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
@@ -121,14 +121,58 @@ async fn external_login(
         login_gate::LOGIN_GATE.start(&identifier, Instant::now(), |other| {
             !is_authenticated(&infos, other)
         })?;
-        client
-            .external_auth(&identifier, provider.as_deref())
-            .map_err(|e| e.to_string())
+        if refreshable {
+            return client
+                .external_auth(&identifier, provider.as_deref())
+                .map_err(|e| e.to_string());
+        }
+        restart_login(&client, &identifier, provider.as_deref())
     })
     .await?;
     open_url(
         &app,
         &login::with_fresh_login(login::checked_login_url(&raw)?),
+    )
+}
+
+/// Longest wait for a restarted identity to offer its login again.
+const RESTART_WAIT: Duration = Duration::from_secs(15);
+
+/// Switch an identity off and on, then start its external login. The tunnel
+/// opens the login at the controller when the identity starts, and the
+/// controller drops that open login after a while. A browser login that ends
+/// after this point fails with `Unauthorized`. The restart opens a new login
+/// at the controller right before the browser opens.
+fn restart_login(
+    client: &Client,
+    identifier: &str,
+    provider: Option<&str>,
+) -> Result<String, String> {
+    for on in [false, true] {
+        client
+            .send(&Request::IdentityOnOff {
+                identifier: identifier.into(),
+                on,
+            })
+            .map_err(|e| e.to_string())?;
+    }
+    login::retry_until(
+        Instant::now() + RESTART_WAIT,
+        Duration::from_millis(500),
+        || {
+            let status = fresh_status(client)?;
+            let waiting = status
+                .identities
+                .iter()
+                .any(|i| i.identifier == identifier && i.active && i.needs_ext_auth);
+            if !waiting {
+                return Ok(None);
+            }
+            client
+                .external_auth(identifier, provider)
+                .map(Some)
+                .map_err(|e| e.to_string())
+        },
     )
 }
 

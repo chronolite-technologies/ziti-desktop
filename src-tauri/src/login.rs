@@ -1,5 +1,6 @@
 //! Validation of login URLs returned by the daemon before they reach the browser.
 
+use std::time::{Duration, Instant};
 use url::Url;
 
 use crate::ipc::health::{identity_health, Health};
@@ -66,6 +67,28 @@ pub fn check_login_request(
         }
     }
     Ok(())
+}
+
+/// Call `attempt` every `interval` until it returns a value or `deadline`
+/// passes. An error of the last attempt becomes the result; without any
+/// attempt that ran into an error the result is a timeout.
+pub fn retry_until<T>(
+    deadline: Instant,
+    interval: Duration,
+    mut attempt: impl FnMut() -> Result<Option<T>, String>,
+) -> Result<T, String> {
+    let mut last = "timed out waiting for the daemon".to_string();
+    loop {
+        match attempt() {
+            Ok(Some(value)) => return Ok(value),
+            Ok(None) => {}
+            Err(e) => last = e,
+        }
+        if Instant::now() + interval > deadline {
+            return Err(last);
+        }
+        std::thread::sleep(interval);
+    }
 }
 
 #[cfg(test)]
@@ -172,5 +195,33 @@ mod tests {
         let mut status = status_with(true);
         status.identities[0].active = false;
         assert!(check_login_request(&status, "/ids/a.json", None, true).is_err());
+    }
+
+    #[test]
+    fn retry_returns_the_first_value() {
+        let mut calls = 0;
+        let got = retry_until(
+            Instant::now() + Duration::from_secs(1),
+            Duration::from_millis(1),
+            || {
+                calls += 1;
+                match calls {
+                    1 => Err("not ready".into()),
+                    2 => Ok(None),
+                    _ => Ok(Some(calls)),
+                }
+            },
+        );
+        assert_eq!(got, Ok(3));
+    }
+
+    #[test]
+    fn retry_gives_the_last_error_after_the_deadline() {
+        let got: Result<(), String> = retry_until(
+            Instant::now() + Duration::from_millis(20),
+            Duration::from_millis(5),
+            || Err("daemon refused".into()),
+        );
+        assert_eq!(got, Err("daemon refused".into()));
     }
 }
