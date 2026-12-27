@@ -43,6 +43,15 @@ impl LoginGate {
         *open = Some((identifier.to_owned(), now));
         Ok(())
     }
+
+    /// Drop the open login of `identifier`, after its start failed before the
+    /// browser opened. A login of another identity stays recorded.
+    pub fn release(&self, identifier: &str) {
+        let mut open = self.open.lock().unwrap_or_else(|e| e.into_inner());
+        if open.as_ref().is_some_and(|(id, _)| id == identifier) {
+            *open = None;
+        }
+    }
 }
 
 pub static LOGIN_GATE: LazyLock<LoginGate> = LazyLock::new(LoginGate::default);
@@ -76,6 +85,27 @@ mod tests {
         let t0 = Instant::now();
         gate.start("a", t0, |_| true).unwrap();
         gate.start("b", t0 + OPEN_LOGIN_WINDOW, |_| true).unwrap();
+    }
+
+    #[test]
+    fn released_login_no_longer_blocks_others() {
+        let gate = LoginGate::default();
+        let t0 = Instant::now();
+        gate.start("a", t0, |_| true).unwrap();
+        gate.release("a");
+        gate.start("b", t0 + Duration::from_secs(5), |_| true)
+            .unwrap();
+    }
+
+    #[test]
+    fn release_of_another_identity_keeps_the_open_login() {
+        let gate = LoginGate::default();
+        let t0 = Instant::now();
+        gate.start("a", t0, |_| true).unwrap();
+        gate.release("b");
+        assert!(gate
+            .start("b", t0 + Duration::from_secs(5), |_| true)
+            .is_err());
     }
 
     #[test]

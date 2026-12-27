@@ -4,6 +4,7 @@
 //! active identity off and stores their identifiers in a file. The file
 //! exists only while the pause lasts.
 
+use crate::atomic_file;
 use crate::ipc::model::TunnelStatus;
 use std::fs;
 use std::io;
@@ -28,6 +29,17 @@ pub fn ids_to_restore(saved: &[String], status: &TunnelStatus) -> Vec<String> {
         .collect()
 }
 
+/// Switch each listed identity with `switch` and return the identifiers it
+/// refused, each with its error. One refusal does not stop the others.
+pub fn switch_each(
+    ids: Vec<String>,
+    mut switch: impl FnMut(&str) -> Result<(), String>,
+) -> Vec<(String, String)> {
+    ids.into_iter()
+        .filter_map(|id| switch(&id).err().map(|e| (id, e)))
+        .collect()
+}
+
 /// File that lists the identities a pause switched off.
 pub struct PauseStore {
     path: PathBuf,
@@ -44,24 +56,21 @@ impl PauseStore {
         self.path.is_file()
     }
 
-    /// Read the saved identifiers; a missing file gives `None`.
+    /// Read the saved identifiers; a missing file gives `None`. A file that
+    /// does not parse gives an empty list, so a reconnect still ends the
+    /// pause instead of failing on every attempt.
     pub fn load(&self) -> io::Result<Option<Vec<String>>> {
         match fs::read(&self.path) {
-            Ok(raw) => serde_json::from_slice(&raw)
-                .map(Some)
-                .map_err(io::Error::other),
+            Ok(raw) => Ok(Some(serde_json::from_slice(&raw).unwrap_or_default())),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(e) => Err(e),
         }
     }
 
     pub fn save(&self, ids: &[String]) -> io::Result<()> {
-        if let Some(dir) = self.path.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        fs::write(
+        atomic_file::write(
             &self.path,
-            serde_json::to_vec(ids).map_err(io::Error::other)?,
+            &serde_json::to_vec(ids).map_err(io::Error::other)?,
         )
     }
 
@@ -125,5 +134,31 @@ mod tests {
         assert!(!store.is_paused());
         store.clear().unwrap();
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn broken_store_still_allows_a_reconnect() {
+        let dir = std::env::temp_dir().join(format!("ziti-pause-broken-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("paused-identities.json"), b"[\"a\", \"b").unwrap();
+        let store = PauseStore::new(&dir);
+        assert!(store.is_paused());
+        assert_eq!(store.load().unwrap(), Some(vec![]));
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn switch_each_tries_every_identity_and_returns_the_refused_ones() {
+        let mut tried = vec![];
+        let failed = switch_each(vec!["a".into(), "b".into(), "c".into()], |id| {
+            tried.push(id.to_string());
+            if id == "a" {
+                Err("refused".into())
+            } else {
+                Ok(())
+            }
+        });
+        assert_eq!(tried, ["a", "b", "c"]);
+        assert_eq!(failed, [("a".to_string(), "refused".to_string())]);
     }
 }

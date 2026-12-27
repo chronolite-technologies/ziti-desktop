@@ -5,6 +5,7 @@
 //! the window has loaded. A missing or broken file and every invalid field
 //! fall back to the defaults.
 
+use crate::atomic_file;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::fs;
@@ -80,12 +81,9 @@ impl SettingsStore {
     }
 
     pub fn save(&self, settings: &Settings) -> io::Result<()> {
-        if let Some(dir) = self.path.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        fs::write(
+        atomic_file::write(
             &self.path,
-            serde_json::to_vec_pretty(settings).map_err(io::Error::other)?,
+            &serde_json::to_vec_pretty(settings).map_err(io::Error::other)?,
         )
     }
 }

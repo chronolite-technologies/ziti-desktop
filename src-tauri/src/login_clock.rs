@@ -16,6 +16,7 @@ use std::sync::{LazyLock, Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 
+use crate::atomic_file;
 use crate::ipc::model::TunnelStatus;
 
 /// Login clock shared by the window and the event loop.
@@ -109,13 +110,7 @@ impl LoginClock {
         let Ok(raw) = serde_json::to_vec(stored) else {
             return;
         };
-        if let Some(dir) = path.parent() {
-            let _ = fs::create_dir_all(dir);
-        }
-        let tmp = path.with_extension("json.tmp");
-        if fs::write(&tmp, raw).is_ok() {
-            let _ = fs::rename(&tmp, path);
-        }
+        let _ = atomic_file::write(path, &raw);
     }
 }
 

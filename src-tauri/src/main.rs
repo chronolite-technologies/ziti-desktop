@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod activity;
+mod atomic_file;
 mod daemon;
 mod event_loop;
 mod identities;
@@ -107,6 +108,20 @@ async fn external_login(
     identifier: String,
     provider: Option<String>,
 ) -> Result<(), String> {
+    let id = identifier.clone();
+    let result = start_external_login(app, identifier, provider).await;
+    if result.is_err() {
+        // No browser page waits for this identity, so others may log in.
+        login_gate::LOGIN_GATE.release(&id);
+    }
+    result
+}
+
+async fn start_external_login(
+    app: AppHandle,
+    identifier: String,
+    provider: Option<String>,
+) -> Result<(), String> {
     let raw = blocking(move || {
         let client = Client::new(DEFAULT_COMMAND_SOCKET);
         let infos = client.list_identities().unwrap_or_default();
@@ -148,14 +163,7 @@ fn restart_login(
     identifier: &str,
     provider: Option<&str>,
 ) -> Result<String, String> {
-    for on in [false, true] {
-        client
-            .send(&Request::IdentityOnOff {
-                identifier: identifier.into(),
-                on,
-            })
-            .map_err(|e| e.to_string())?;
-    }
+    restart_identity(client, identifier)?;
     login::retry_until(
         Instant::now() + RESTART_WAIT,
         Duration::from_millis(500),
@@ -174,6 +182,32 @@ fn restart_login(
                 .map_err(|e| e.to_string())
         },
     )
+}
+
+/// Longest time to retry switching a restarted identity back on.
+const SWITCH_ON_WAIT: Duration = Duration::from_secs(3);
+
+/// Switch an identity off and back on. The switch lock keeps a pause from
+/// running between the two commands, so the `on` cannot undo a pause. A
+/// refused `on` is retried, because a failed restart must not leave the
+/// identity off.
+fn restart_identity(client: &Client, identifier: &str) -> Result<(), String> {
+    let switch = |on| {
+        client
+            .send(&Request::IdentityOnOff {
+                identifier: identifier.into(),
+                on,
+            })
+            .map_err(|e| e.to_string())
+    };
+    let _switching = pause_control::lock_switching();
+    switch(false)?;
+    login::retry_until(
+        Instant::now() + SWITCH_ON_WAIT,
+        Duration::from_millis(500),
+        || switch(true).map(|_| Some(())),
+    )
+    .map_err(|e| format!("could not switch the identity back on: {e}"))
 }
 
 /// Start the TOTP enrollment of one identity. The reply carries the TOTP
