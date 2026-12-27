@@ -5,9 +5,8 @@
 #                    arm64 (ubuntu-24.04-arm).
 #   macOS (opt-in):  unsigned .dmg. Set the repository variable
 #                    RELEASE_MACOS=true.
-#   Windows (off):   needs a code signing certificate and a named pipe
-#                    client for the daemon. Set RELEASE_WINDOWS=true once
-#                    both exist.
+#   Windows (off):   needs a code signing certificate. Set
+#                    RELEASE_WINDOWS=true once it exists.
 name: release
 
 on:

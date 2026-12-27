@@ -132,8 +132,8 @@ jobs:
       - name: Install the .deb in a fresh container
         run: docker run --rm -v "$PWD:/w" -w /w ubuntu:24.04 scripts/install-test/deb.sh "$(ls dist/linux-deb-${{ matrix.runner }}/*.deb)"
 
-  # Windows compile check and unsigned installer. The app has no named pipe
-  # client for the daemon yet, so the installer is for testing only.
+  # Windows compile check and unsigned installer. The installer has no code
+  # signature, so it is for testing only.
   build-windows:
     runs-on: windows-latest
     steps:

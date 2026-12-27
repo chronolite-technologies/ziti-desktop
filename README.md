@@ -11,7 +11,7 @@ The app does not carry traffic. It connects to the command socket of a running `
 - show tunnel events and the service log,
 - send desktop notifications for sign-in prompts and service changes.
 
-Linux on x86_64 and arm64 is supported. Windows and macOS are not supported yet.
+Linux on x86_64 and arm64 is supported. Windows support is in testing: the app talks to the daemon over named pipes, but there is no signed installer yet. macOS is not supported yet.
 
 ## Install
 

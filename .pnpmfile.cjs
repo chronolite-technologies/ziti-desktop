@@ -7,10 +7,8 @@ module.exports = {
         ...config,
         extraEnv: {
           ...config.extraEnv,
-          TURBO_TELEMETRY_DISABLED: '1',
           DO_NOT_TRACK: '1',
           NUXT_TELEMETRY_DISABLED: '1',
-          STORYBOOK_DISABLE_TELEMETRY: '1',
         },
       }
     },
