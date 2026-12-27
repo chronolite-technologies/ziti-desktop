@@ -41,7 +41,19 @@ fn e2e_windows_status_over_the_command_pipe() {
 #[test]
 #[ignore]
 fn e2e_windows_event_pipe_sends_the_first_event() {
-    let mut stream = connect_events(Path::new(DEFAULT_EVENT_SOCKET)).expect("event pipe");
+    // The daemon may not have the next pipe instance ready yet; retry like
+    // the command pipe test.
+    let deadline = Instant::now() + WAIT;
+    let mut stream = loop {
+        match connect_events(Path::new(DEFAULT_EVENT_SOCKET)) {
+            Ok(stream) => break stream,
+            Err(e) if Instant::now() < deadline => {
+                eprintln!("event pipe not ready: {e}");
+                std::thread::sleep(Duration::from_millis(500));
+            }
+            Err(e) => panic!("no event pipe: {e}"),
+        }
+    };
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
         let mut buf = [0u8; 4096];
