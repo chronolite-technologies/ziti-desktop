@@ -65,6 +65,7 @@ pub enum Request {
     },
     /// Report a wake from sleep or a screen unlock, so MFA posture checks
     /// with `--wake` or `--unlock` ask for a new code.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only the logind watcher sends it
     StatusChange {
         woke: bool,
         unlocked: bool,
@@ -167,6 +168,7 @@ impl Client {
     }
 
     #[cfg(test)]
+    #[cfg_attr(not(unix), allow(dead_code))] // the Windows pipe checks no uid
     pub(crate) fn with_trusted_uids(mut self, uids: Vec<u32>) -> Self {
         self.trusted_uids = uids;
         self

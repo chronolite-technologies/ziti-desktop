@@ -6,6 +6,7 @@
 use crate::ipc::client::Request;
 
 /// A logind signal that matters for MFA posture checks.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))] // logind exists only on Linux
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PowerEvent {
     /// `PrepareForSleep` with its argument: true before sleep, false after wake.
@@ -16,6 +17,7 @@ pub enum PowerEvent {
 
 /// Map a logind signal to the daemon request, or `None` for a signal the
 /// daemon does not need (going to sleep, locking the screen).
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn status_change(event: PowerEvent) -> Option<Request> {
     match event {
         PowerEvent::PrepareForSleep(false) => Some(Request::StatusChange {

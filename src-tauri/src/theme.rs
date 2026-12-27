@@ -5,6 +5,7 @@
 
 /// Map the portal value to dark mode: 1 means "prefer dark", 0 "no
 /// preference" and 2 "prefer light".
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))] // the portal exists only on Linux
 pub fn is_dark(color_scheme: u32) -> bool {
     color_scheme == 1
 }
