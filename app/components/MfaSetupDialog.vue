@@ -25,6 +25,7 @@ const stored = ref(false)
 const code = ref('')
 const busy = ref(false)
 const rejected = ref(false)
+const failure = ref<string | null>(null)
 // Counts enrollment requests; a reply for an older request (dialog closed or
 // identity changed meanwhile) is dropped.
 let request = 0
@@ -82,7 +83,9 @@ async function goConfirm() {
 async function confirm() {
   busy.value = true
   try {
-    rejected.value = !await mfaCode(props.identity, code.value, true)
+    const result = await mfaCode(props.identity, code.value, true)
+    rejected.value = !result.ok
+    failure.value = result.message
     if (!rejected.value) {
       enrollment.value = null
       step.value = 'done'
@@ -158,7 +161,7 @@ async function confirm() {
           @input="rejected = false"
         />
         <p v-if="rejected" class="mfa-setup__error">
-          The code was not accepted. Check the time on your phone and try the next code.
+          {{ failure ?? 'The code was not accepted. Check the time on your phone and try the next code.' }}
         </p>
       </form>
 

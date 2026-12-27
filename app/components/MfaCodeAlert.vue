@@ -12,6 +12,7 @@ const step = computed(() => mfaStep(props.identity))
 const code = ref('')
 const busy = ref(false)
 const failed = ref(false)
+const failure = ref<string | null>(null)
 
 watch(() => props.identity.identifier, () => {
   code.value = ''
@@ -21,7 +22,9 @@ watch(() => props.identity.identifier, () => {
 async function sendCode() {
   busy.value = true
   try {
-    failed.value = !await mfaCode(props.identity, code.value, false)
+    const result = await mfaCode(props.identity, code.value, false)
+    failed.value = !result.ok
+    failure.value = result.message
     if (!failed.value)
       code.value = ''
   }
@@ -69,7 +72,7 @@ async function sendCode() {
       </div>
     </form>
     <p v-if="failed" class="mfa-alert__error">
-      The code was not accepted. Wait for the next code and try again.
+      {{ failure ?? 'The code was not accepted. Wait for the next code and try again.' }}
     </p>
   </UiAlert>
 </template>

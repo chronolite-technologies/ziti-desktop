@@ -2,7 +2,7 @@ import type { UnlistenFn } from '@tauri-apps/api/event'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { loginAction, rememberProviders } from '../health.mjs'
+import { loginAction, mfaCodeFailure, rememberProviders } from '../health.mjs'
 
 export interface AddressView { text: string, link: string | null }
 export interface ServiceView {
@@ -159,14 +159,20 @@ async function mfaEnroll(identity: IdentityView) {
   }
 }
 
-/** Confirm the enrollment (`verify`) or send a code for a login or posture check. */
-async function mfaCode(identity: IdentityView, code: string, verify: boolean) {
-  const ok = await run('mfa_code', { identifier: identity.identifier, code, verify })
-  if (ok) {
-    await refresh()
-    followUp()
+/**
+ * Confirm the enrollment (`verify`) or send a code for a login or posture
+ * check. `message` is null when the code itself was refused.
+ */
+async function mfaCode(identity: IdentityView, code: string, verify: boolean): Promise<{ ok: boolean, message: string | null }> {
+  try {
+    await invoke('mfa_code', { identifier: identity.identifier, code, verify })
   }
-  return ok
+  catch (e) {
+    return { ok: false, message: mfaCodeFailure(e) }
+  }
+  await refresh()
+  followUp()
+  return { ok: true, message: null }
 }
 
 async function togglePause() {

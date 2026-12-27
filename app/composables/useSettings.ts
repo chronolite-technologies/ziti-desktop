@@ -23,9 +23,10 @@ export function useSettings(): Ref<Settings> {
   }, { immediate: true })
   invoke<Settings>('load_settings')
     .then((saved) => { s.value = saved })
-    .catch(() => {})
+    .catch(e => console.error('settings not loaded, using defaults:', e))
     .finally(() => {
-      watch(s, v => invoke('save_settings', { settings: v }).catch(() => {}), { deep: true })
+      watch(s, v => invoke('save_settings', { settings: v })
+        .catch(e => console.error('settings not saved:', e)), { deep: true })
     })
   settings = s
   return s

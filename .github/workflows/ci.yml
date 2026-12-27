@@ -1,10 +1,11 @@
-# Checks for every push and pull request.
+# Checks for every push and pull request; the release workflow calls it too.
 name: ci
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -37,7 +38,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
-          components: rustfmt
+          components: rustfmt, clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
@@ -46,6 +47,9 @@ jobs:
       - name: Format
         working-directory: src-tauri
         run: cargo fmt --check
+      - name: Lint
+        working-directory: src-tauri
+        run: cargo clippy --locked --all-targets -- -D warnings
       - name: Tests
         working-directory: src-tauri
         run: cargo test --locked
@@ -77,7 +81,8 @@ jobs:
       - name: End-to-end tests
         run: sg ziti -c scripts/e2e/run.sh
 
-  # Pipe client against a real ziti-edge-tunnel on Windows.
+  # Lint and unit tests of the Windows code, then the pipe client against a
+  # real ziti-edge-tunnel.
   e2e-windows:
     runs-on: windows-latest
     timeout-minutes: 30
@@ -86,12 +91,19 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
+          components: clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
       - name: Empty frontend output for tauri::generate_context!
         shell: pwsh
         run: New-Item -ItemType Directory -Force -Path .output/public | Out-Null
+      - name: Lint
+        working-directory: src-tauri
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Unit tests
+        working-directory: src-tauri
+        run: cargo test --locked
       - name: End-to-end tests
         shell: pwsh
         run: ./scripts/e2e/run-windows.ps1

@@ -163,3 +163,15 @@ export function mfaDueText(mfa) {
 export function groupKey(secret) {
   return secret.match(/.{1,4}/g)?.join(' ') ?? ''
 }
+
+/**
+ * Return the message for a failed MFA code: null when the daemon or the
+ * format check refused the code itself, else the error text, because then the
+ * code was never checked (daemon down, socket not trusted).
+ */
+export function mfaCodeFailure(error) {
+  const text = String(error)
+  if (text.startsWith('tunnel rejected the command') || text.startsWith('code must be'))
+    return null
+  return text
+}

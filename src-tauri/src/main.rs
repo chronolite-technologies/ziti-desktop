@@ -385,6 +385,10 @@ fn set_autostart(app: AppHandle, on: bool) -> Result<(), String> {
 
 fn main() {
     tauri::Builder::default()
+        // Must come first: a second start only shows the running window.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            tray::show_main(app);
+        }))
         .plugin(
             tauri_plugin_autostart::Builder::new()
                 .arg(HIDDEN_ARG)

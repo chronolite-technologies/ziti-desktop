@@ -17,6 +17,7 @@ tauri-plugin-autostart = "=2.7.0"
 tauri-plugin-notification = "=2.8.1"
 url = "=2.5.9"
 tauri-plugin-opener = "=2.7.3"
+tauri-plugin-single-instance = "=2.5.5"
 # QR code of the TOTP enrollment URL; SVG output only, no image dependency.
 qrcode = { version = "=0.15.0", default-features = false, features = [
   "std",

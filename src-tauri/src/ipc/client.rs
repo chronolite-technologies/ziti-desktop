@@ -607,7 +607,7 @@ mod tests {
 
     #[test]
     fn oversized_reply_is_rejected() {
-        let big = vec![b'x'; 64];
+        let big = [b'x'; 64];
         let err = read_reply(std::io::Read::take(&big[..], 32)).unwrap_err();
         assert!(matches!(err, IpcError::Protocol(_)));
     }

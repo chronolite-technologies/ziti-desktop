@@ -125,6 +125,11 @@ fn plain(text: &str) -> String {
 /// Read the newest journal lines of the tunnel unit up to `max_level`,
 /// newest first. Runs `journalctl` with fixed arguments and no shell.
 pub fn read_journal(lines: u32, max_level: u8) -> Result<Vec<JournalLine>, String> {
+    if !cfg!(target_os = "linux") {
+        return Err(
+            "the tunnel log needs the systemd journal and is only available on Linux".into(),
+        );
+    }
     let lines = lines.clamp(1, MAX_JOURNAL_LINES);
     let output = Command::new("journalctl")
         .args([

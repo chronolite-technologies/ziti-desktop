@@ -184,13 +184,11 @@ pub fn read_events(reader: impl Read, mut on_event: impl FnMut(Event)) -> std::i
         if n == 0 {
             return Ok(());
         }
-        if !line.ends_with(b"\n") {
-            if n > MAX_EVENT_BYTES {
-                // Drop the rest of the oversized line.
-                reader.skip_until(b'\n')?;
-                continue;
-            }
-            // Last line without newline: still an event.
+        // A last line without newline is still an event; an oversized line
+        // is dropped up to its end.
+        if !line.ends_with(b"\n") && n > MAX_EVENT_BYTES {
+            reader.skip_until(b'\n')?;
+            continue;
         }
         if let Ok(event) = serde_json::from_slice::<Event>(&line) {
             on_event(event);

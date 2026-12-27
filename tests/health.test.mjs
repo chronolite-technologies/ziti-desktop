@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { authText, describeHealth, describeOverlap, fileName, groupKey, healthBadge, identitiesNeedingAttention, loginAction, loginEndText, mfaDueText, mfaStep, overlapKey, rememberProviders, serviceSummary } from '../app/health.mjs'
+import { authText, describeHealth, describeOverlap, fileName, groupKey, healthBadge, identitiesNeedingAttention, loginAction, loginEndText, mfaCodeFailure, mfaDueText, mfaStep, overlapKey, rememberProviders, serviceSummary } from '../app/health.mjs'
 
 test('expired login is a danger warning', () => {
   assert.deepEqual(describeHealth('ext_login_expired'), { label: 'Login expired', tone: 'danger', warn: true })
@@ -149,4 +149,10 @@ test('mfa due text shows whole minutes, rounded up, and a run out code', () => {
 test('group key splits a TOTP key into blocks of four', () => {
   assert.equal(groupKey('ABCDEFGHIJ'), 'ABCD EFGH IJ')
   assert.equal(groupKey(''), '')
+})
+
+test('a refused MFA code shows the code hint, other errors their text', () => {
+  assert.equal(mfaCodeFailure('tunnel rejected the command: invalid code'), null)
+  assert.equal(mfaCodeFailure('code must be 6 to 16 letters or digits'), null)
+  assert.equal(mfaCodeFailure('tunnel socket not reachable: No such file'), 'tunnel socket not reachable: No such file')
 })
