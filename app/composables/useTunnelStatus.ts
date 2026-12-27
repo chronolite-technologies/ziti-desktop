@@ -69,7 +69,8 @@ const status = ref<StatusView | null>(null)
 const error = ref<string | null>(null)
 const paused = ref(false)
 const pauseBusy = ref(false)
-const loginBusy = ref<string | null>(null)
+/** Identifiers whose login start runs; each login keeps its own entry. */
+const loginBusy = ref(new Set<string>())
 const actionError = ref<string | null>(null)
 // Last external login provider per identity; kept across app starts because
 // the daemon clears the provider list once a login succeeds.
@@ -132,9 +133,9 @@ function loginButton(identity: IdentityView) {
 
 async function login(identity: IdentityView) {
   const action = loginButton(identity)
-  if (!action)
+  if (!action || loginBusy.value.has(identity.identifier))
     return
-  loginBusy.value = identity.identifier
+  loginBusy.value.add(identity.identifier)
   try {
     if (await run('external_login', { identifier: identity.identifier, provider: action.provider })) {
       await refresh()
@@ -142,7 +143,7 @@ async function login(identity: IdentityView) {
     }
   }
   finally {
-    loginBusy.value = null
+    loginBusy.value.delete(identity.identifier)
   }
 }
 

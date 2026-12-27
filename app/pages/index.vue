@@ -100,7 +100,7 @@ const overlaps = computed(() => (status.value?.overlaps ?? []).map(o => ({ o, ke
               v-if="loginButton(i)"
               size="sm"
               class="id-row__action"
-              :disabled="loginBusy === i.identifier"
+              :disabled="loginBusy.has(i.identifier)"
               @click="login(i)"
             >
               {{ loginButton(i)!.label }}

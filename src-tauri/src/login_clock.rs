@@ -3,13 +3,16 @@
 //! The daemon does not report when an external (OIDC) login ends. The app
 //! records the moment an identity leaves `NeedsExtAuth` (login) and the moment
 //! it returns to it (expiry). The span between both is the learned lifetime;
-//! the longest span seen is kept, because an early end (daemon restart,
-//! sleep past the idle timeout) can only shorten a span. The estimated end of
+//! the longest span seen is kept, because an early end (daemon restart, idle
+//! timeout) can only shorten a span. A span counts only when this app run saw
+//! the login start and the identity stayed active until the expiry: a login
+//! that spans an app restart or a switched-off identity reports its expiry
+//! late, so its span would be too long. The estimated end of
 //! the current login is its start plus the learned lifetime. Both values are
 //! stored in `login-times.json` next to the settings, so they survive an app
 //! restart.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, OnceLock};
@@ -46,6 +49,9 @@ struct State {
     stored: Stored,
     /// Identities seen waiting for a login since the app started.
     waiting: HashMap<String, bool>,
+    /// Identities whose current login started in this app run and that
+    /// stayed active since; only their span becomes a lifetime.
+    watched: HashSet<String>,
 }
 
 #[derive(Default)]
@@ -78,12 +84,17 @@ impl LoginClock {
         state.stored.logins.retain(|id, _| present(id));
         state.stored.lifetimes.retain(|id, _| present(id));
         state.waiting.retain(|id, _| present(id));
+        state.watched.retain(|id| present(id));
         for identity in &status.identities {
             let id = &identity.identifier;
+            if !identity.active {
+                state.watched.remove(id);
+            }
             if identity.needs_ext_auth {
+                let watched = state.watched.remove(id);
                 if let Some(start) = state.stored.logins.remove(id) {
                     let span = now.saturating_sub(start);
-                    if span >= MIN_LIFETIME_SECS {
+                    if watched && span >= MIN_LIFETIME_SECS {
                         let best = state.stored.lifetimes.entry(id.clone()).or_default();
                         *best = (*best).max(span);
                     }
@@ -91,6 +102,9 @@ impl LoginClock {
                 state.waiting.insert(id.clone(), true);
             } else if state.waiting.remove(id).is_some() {
                 state.stored.logins.insert(id.clone(), now);
+                if identity.active {
+                    state.watched.insert(id.clone());
+                }
             }
         }
         let ends = state
@@ -122,8 +136,12 @@ mod tests {
     const HOUR: u64 = 3600;
 
     fn status(needs: bool) -> TunnelStatus {
+        status_with(needs, true)
+    }
+
+    fn status_with(needs: bool, active: bool) -> TunnelStatus {
         serde_json::from_value(serde_json::json!({
-            "Identities": [{"Identifier": ID, "NeedsExtAuth": needs}]
+            "Identities": [{"Identifier": ID, "NeedsExtAuth": needs, "Active": active}]
         }))
         .unwrap()
     }
@@ -179,6 +197,32 @@ mod tests {
         second.attach(&dir);
         assert_eq!(second.observe(&status(false), 21 * HOUR)[ID], 28 * HOUR);
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn login_across_an_app_restart_teaches_no_lifetime() {
+        let dir = std::env::temp_dir().join(format!("zd-login-restart-{}", std::process::id()));
+        let first = LoginClock::default();
+        first.attach(&dir);
+        first.observe(&status(true), 0);
+        first.observe(&status(false), 100);
+
+        let second = LoginClock::default();
+        second.attach(&dir);
+        second.observe(&status(true), 72 * HOUR);
+        assert!(second.lock().stored.lifetimes.is_empty());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn login_of_a_switched_off_identity_teaches_no_lifetime() {
+        let clock = LoginClock::default();
+        clock.observe(&status(true), 0);
+        clock.observe(&status(false), 100);
+        clock.observe(&status_with(false, false), HOUR);
+        clock.observe(&status_with(false, true), 30 * HOUR);
+        clock.observe(&status(true), 31 * HOUR);
+        assert!(clock.lock().stored.lifetimes.is_empty());
     }
 
     #[test]

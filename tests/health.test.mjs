@@ -84,9 +84,15 @@ test('login action: expired login asks for a new login, with or without a provid
 })
 
 test('login action: active sso identity offers a refresh with the remembered provider', () => {
-  const i = { identifier: '/a', active: true, health: 'ok', extAuthProviders: [] }
+  const i = { identifier: '/a', active: true, health: 'ok', extAuthProviders: [], auth: { state: 'authenticated' }, loginEndExact: true }
   assert.deepEqual(loginAction(i, { '/a': 'idp' }), { provider: 'idp', label: 'Refresh login' })
   assert.deepEqual(loginAction(i, { '/a': null }), { provider: null, label: 'Refresh login' })
+})
+
+test('login action: no refresh when the daemon reports no running login', () => {
+  const i = { identifier: '/a', active: true, health: 'ok', extAuthProviders: [], auth: { state: 'authenticated' }, loginEndExact: true }
+  assert.equal(loginAction({ ...i, auth: null }, { '/a': 'idp' }), null)
+  assert.equal(loginAction({ ...i, loginEndExact: false }, { '/a': 'idp' }), null)
 })
 
 test('login action: none for an identity without sso or switched off', () => {

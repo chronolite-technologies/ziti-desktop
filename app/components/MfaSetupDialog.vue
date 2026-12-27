@@ -25,6 +25,9 @@ const stored = ref(false)
 const code = ref('')
 const busy = ref(false)
 const rejected = ref(false)
+// Counts enrollment requests; a reply for an older request (dialog closed or
+// identity changed meanwhile) is dropped.
+let request = 0
 
 const qrSrc = computed(() => enrollment.value
   ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(enrollment.value.qrSvg)}`
@@ -39,6 +42,7 @@ watch(() => props.open, (open) => {
 watch(() => props.identity.identifier, close)
 
 function clear() {
+  request++
   enrollment.value = null
   showKey.value = false
   stored.value = false
@@ -49,8 +53,12 @@ function clear() {
 
 async function start() {
   clear()
-  enrollment.value = await mfaEnroll(props.identity)
-  step.value = enrollment.value ? 'scan' : 'failed'
+  const mine = request
+  const reply = await mfaEnroll(props.identity)
+  if (mine !== request)
+    return
+  enrollment.value = reply
+  step.value = reply ? 'scan' : 'failed'
 }
 
 function close() {

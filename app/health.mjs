@@ -43,7 +43,9 @@ export function loginAction(identity, known) {
   const provider = identity.extAuthProviders[0] ?? known[identity.identifier] ?? null
   if (identity.health === 'ext_login_expired')
     return { provider, label: 'Login again' }
-  if (identity.active && identity.identifier in known)
+  // A refresh needs a running login that the daemon reports: `AuthState`
+  // (daemons after 1.22.1) and a refresh token expiry from the diagnostics.
+  if (identity.active && identity.identifier in known && identity.auth?.state === 'authenticated' && identity.loginEndExact)
     return { provider, label: 'Refresh login' }
   return null
 }

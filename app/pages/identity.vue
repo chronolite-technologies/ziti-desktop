@@ -61,7 +61,7 @@ useSeoMeta({ title: () => identity.value?.name ?? 'Identity', description: 'Serv
         <UiButton
           v-if="loginButton(identity)"
           size="sm"
-          :disabled="loginBusy === identity.identifier"
+          :disabled="loginBusy.has(identity.identifier)"
           @click="login(identity)"
         >
           {{ loginButton(identity)!.label }}

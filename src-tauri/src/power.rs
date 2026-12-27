@@ -35,7 +35,7 @@ mod logind {
     use super::PowerEvent;
     use std::collections::HashMap;
     use zbus::blocking::{Connection, Proxy};
-    use zbus::zvariant::OwnedValue;
+    use zbus::zvariant::{OwnedObjectPath, OwnedValue};
 
     const SERVICE: &str = "org.freedesktop.login1";
 
@@ -56,15 +56,21 @@ mod logind {
     }
 
     /// Call `on_event` for each change of `LockedHint` of the session that
-    /// runs the app, until the system bus closes.
+    /// runs the app, until the system bus closes. logind emits the signal on
+    /// the real session object path, never on the `auto` alias, so the alias
+    /// is resolved first with `GetSession`. For a process outside a session
+    /// scope (an autostarted app), `auto` resolves to the display session of
+    /// the user.
     pub fn watch_lock(on_event: impl Fn(PowerEvent)) -> zbus::Result<()> {
         let conn = Connection::system()?;
-        let proxy = Proxy::new(
+        let manager = Proxy::new(
             &conn,
             SERVICE,
-            "/org/freedesktop/login1/session/auto",
-            "org.freedesktop.DBus.Properties",
+            "/org/freedesktop/login1",
+            "org.freedesktop.login1.Manager",
         )?;
+        let session: OwnedObjectPath = manager.call("GetSession", &("auto",))?;
+        let proxy = Proxy::new(&conn, SERVICE, session, "org.freedesktop.DBus.Properties")?;
         for message in proxy.receive_signal("PropertiesChanged")? {
             let (interface, changed, _invalidated): (
                 String,
@@ -95,8 +101,16 @@ pub fn watch(send: impl Fn(Request) + Clone + Send + 'static) {
             }
         };
         let on_sleep = forward.clone();
-        std::thread::spawn(move || logind::watch_sleep(on_sleep));
-        std::thread::spawn(move || logind::watch_lock(forward));
+        std::thread::spawn(move || {
+            if let Err(e) = logind::watch_sleep(on_sleep) {
+                eprintln!("wake detection stopped: {e}");
+            }
+        });
+        std::thread::spawn(move || {
+            if let Err(e) = logind::watch_lock(forward) {
+                eprintln!("unlock detection stopped: {e}");
+            }
+        });
     }
     #[cfg(not(target_os = "linux"))]
     let _ = send;
