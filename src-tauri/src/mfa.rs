@@ -31,14 +31,7 @@ pub fn check_mfa_request(
     identifier: &str,
     step: MfaStep,
 ) -> Result<(), String> {
-    let identity = status
-        .identities
-        .iter()
-        .find(|i| i.identifier == identifier)
-        .ok_or("unknown identity")?;
-    if !identity.active {
-        return Err("identity is switched off".into());
-    }
+    let identity = status.active_identity(identifier)?;
     match step {
         MfaStep::Enroll | MfaStep::Verify if identity.mfa_enabled => {
             Err("identity already has MFA".into())

@@ -49,14 +49,7 @@ pub fn check_login_request(
     provider: Option<&str>,
     refreshable: bool,
 ) -> Result<(), String> {
-    let identity = status
-        .identities
-        .iter()
-        .find(|i| i.identifier == identifier)
-        .ok_or("unknown identity")?;
-    if !identity.active {
-        return Err("identity is switched off".into());
-    }
+    let identity = status.active_identity(identifier)?;
     if identity_health(identity) != Health::ExtLoginExpired && !refreshable {
         return Err("identity has no external login".into());
     }

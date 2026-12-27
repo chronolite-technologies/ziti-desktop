@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { invoke } from '@tauri-apps/api/core'
-import { ref } from 'vue'
-import { nameFromTokenFile, validIdentityName } from '../identities.mjs'
+import { computed, ref } from 'vue'
+import { controllerOfToken, nameFromTokenFile, validIdentityName } from '../identities.mjs'
 
 const emit = defineEmits<{ added: [] }>()
 
@@ -10,6 +10,7 @@ const jwt = ref('')
 const tokenFile = ref('')
 const addError = ref<string | null>(null)
 const adding = ref(false)
+const controller = computed(() => jwt.value ? controllerOfToken(jwt.value) : null)
 
 async function pickToken(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
@@ -61,6 +62,9 @@ async function add() {
         {{ adding ? 'Enrolling…' : 'Add identity' }}
       </UiButton>
     </template>
+    <p v-if="tokenFile" class="id-add__controller">
+      {{ controller ? `Controller: ${controller}` : 'The token names no controller address.' }}
+    </p>
     <p v-if="addError" class="form-error">
       {{ addError }}
     </p>

@@ -391,6 +391,13 @@ html.disable-animations *::after {
   flex-basis: 100%;
   margin: 0;
 }
+.id-add__controller {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--text-sm, 0.875rem);
+  color: var(--prm-fg-muted);
+  overflow-wrap: anywhere;
+}
 .id-add__file {
   display: inline-flex;
   gap: 0.5rem;

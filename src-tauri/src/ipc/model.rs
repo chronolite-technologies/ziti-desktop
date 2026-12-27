@@ -26,6 +26,22 @@ pub struct TunnelStatus {
     pub service_version: ServiceVersion,
 }
 
+impl TunnelStatus {
+    /// Return the identity `identifier` if it is switched on; every command
+    /// for one identity checks this first.
+    pub fn active_identity(&self, identifier: &str) -> Result<&Identity, String> {
+        let identity = self
+            .identities
+            .iter()
+            .find(|i| i.identifier == identifier)
+            .ok_or("unknown identity")?;
+        if !identity.active {
+            return Err("identity is switched off".into());
+        }
+        Ok(identity)
+    }
+}
+
 /// Reply data of `ListIdentities`.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]

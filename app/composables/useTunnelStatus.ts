@@ -98,9 +98,16 @@ let users = 0
 let timer: ReturnType<typeof setInterval> | undefined
 let unlisteners: Promise<UnlistenFn[]> | undefined
 
+// Counts status requests; only the reply of the newest one is shown.
+let statusRequest = 0
+
 async function refresh() {
+  const mine = ++statusRequest
   try {
-    status.value = await invoke<StatusView>('tunnel_status')
+    const reply = await invoke<StatusView>('tunnel_status')
+    if (mine !== statusRequest)
+      return
+    status.value = reply
     error.value = null
     const next = rememberProviders(knownProviders.value, status.value.identities)
     if (JSON.stringify(next) !== JSON.stringify(knownProviders.value)) {
@@ -109,7 +116,8 @@ async function refresh() {
     }
   }
   catch (e) {
-    error.value = String(e)
+    if (mine === statusRequest)
+      error.value = String(e)
   }
 }
 

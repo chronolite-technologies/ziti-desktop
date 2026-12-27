@@ -23,6 +23,7 @@ const journalError = ref<string | null>(null)
 const maxLevel = ref('6')
 const loading = ref(false)
 let unlisten: UnlistenFn | undefined
+let unmounted = false
 
 const levels = [
   { value: '3', label: 'Errors' },
@@ -76,9 +77,17 @@ watch(tab, (t) => {
 
 onMounted(async () => {
   await loadEvents()
-  unlisten = await listen('activity', loadEvents).catch(() => undefined)
+  const stop = await listen('activity', loadEvents).catch(() => undefined)
+  // The page may have closed while listen() was pending.
+  if (unmounted)
+    stop?.()
+  else
+    unlisten = stop
 })
-onBeforeUnmount(() => unlisten?.())
+onBeforeUnmount(() => {
+  unmounted = true
+  unlisten?.()
+})
 </script>
 
 <template>

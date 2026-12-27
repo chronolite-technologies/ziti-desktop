@@ -105,10 +105,7 @@ pub fn link_in_status(
     host: &str,
 ) -> Result<Url, String> {
     status
-        .identities
-        .iter()
-        .find(|i| i.identifier == identifier && i.active)
-        .ok_or("unknown identity")?
+        .active_identity(identifier)?
         .services
         .iter()
         .find(|s| s.name == service)

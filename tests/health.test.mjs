@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { authText, describeHealth, describeOverlap, fileName, groupKey, healthBadge, identitiesNeedingAttention, loginAction, loginEndText, mfaCodeFailure, mfaDueText, mfaStep, overlapKey, rememberProviders, serviceSummary } from '../app/health.mjs'
+import { authText, describeHealth, describeOverlap, fileName, groupKey, healthBadge, identitiesNeedingAttention, loginAction, loginEndText, mfaCodeFailure, mfaDueText, mfaStep, overlapKey, rememberProviders, serviceSummary, shortTime } from '../app/health.mjs'
 
 test('expired login is a danger warning', () => {
   assert.deepEqual(describeHealth('ext_login_expired'), { label: 'Login expired', tone: 'danger', warn: true })
@@ -155,4 +155,13 @@ test('a refused MFA code shows the code hint, other errors their text', () => {
   assert.equal(mfaCodeFailure('tunnel rejected the command: invalid code'), null)
   assert.equal(mfaCodeFailure('code must be 6 to 16 letters or digits'), null)
   assert.equal(mfaCodeFailure('tunnel socket not reachable: No such file'), 'tunnel socket not reachable: No such file')
+})
+
+test('short time shows only the time for today and the date otherwise', () => {
+  const now = new Date(2026, 11, 27, 18, 0).getTime()
+  const today = shortTime(new Date(2026, 11, 27, 9, 5).getTime(), now)
+  const earlier = shortTime(new Date(2026, 11, 20, 9, 5).getTime(), now)
+  assert.doesNotMatch(today, /20|27/)
+  assert.notEqual(earlier, today)
+  assert.match(earlier, /20/)
 })

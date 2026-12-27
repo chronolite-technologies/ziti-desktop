@@ -3,7 +3,7 @@ import type { StatusView } from '../composables/useTunnelStatus'
 import { computed, ref } from 'vue'
 import { useSeoMeta } from '#imports'
 import { useTunnelStatus } from '../composables/useTunnelStatus'
-import { describeOverlap, fileName, healthBadge, identitiesNeedingAttention, loginEndText, overlapKey, serviceSummary } from '../health.mjs'
+import { describeOverlap, fileName, healthBadge, identitiesNeedingAttention, loginEndText, overlapKey, serviceSummary, shortTime } from '../health.mjs'
 
 useSeoMeta({ title: 'Ziti Desktop', description: 'Tunnel status per identity.' })
 
@@ -17,13 +17,6 @@ function summary(s: StatusView) {
 // Open state of each overlap list, keyed by overlapKey.
 const expanded = ref<Record<string, boolean>>({})
 const rows = computed(() => (status.value?.identities ?? []).map(i => ({ i, badge: healthBadge(i.health) })))
-// Time only for today, date and time otherwise.
-function shortTime(ms: number) {
-  const d = new Date(ms)
-  return d.toDateString() === new Date().toDateString()
-    ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : d.toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })
-}
 const overlaps = computed(() => (status.value?.overlaps ?? []).map(o => ({ o, key: overlapKey(o), ...describeOverlap(o) })))
 </script>
 

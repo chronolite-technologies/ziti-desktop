@@ -64,9 +64,12 @@ pub fn parse(dump: &str) -> LoginExpiry {
 /// is reused for this long before the next call.
 const MAX_AGE: Duration = Duration::from_secs(300);
 
-/// Last parsed value per identity.
+/// A failed call is cached too, but retried sooner.
+const FAILED_MAX_AGE: Duration = Duration::from_secs(60);
+
+/// Last result per identity; `None` records a failed call.
 pub struct ExpiryCache {
-    entries: Mutex<HashMap<String, (Instant, LoginExpiry)>>,
+    entries: Mutex<HashMap<String, (Instant, Option<LoginExpiry>)>>,
 }
 
 pub static EXPIRY_CACHE: LazyLock<ExpiryCache> = LazyLock::new(|| ExpiryCache {
@@ -74,9 +77,10 @@ pub static EXPIRY_CACHE: LazyLock<ExpiryCache> = LazyLock::new(|| ExpiryCache {
 });
 
 impl ExpiryCache {
-    /// Return the cached value of `identifier`, or call `fetch` when there is
-    /// none, it is older than [`MAX_AGE`], or its access token has expired
-    /// (the daemon has refreshed it since).
+    /// Return the cached result of `identifier`, or call `fetch` when there is
+    /// none, it is older than [`MAX_AGE`] ([`FAILED_MAX_AGE`] for a failed
+    /// call), or its access token has expired (the daemon has refreshed it
+    /// since).
     pub fn get(
         &self,
         identifier: &str,
@@ -86,14 +90,19 @@ impl ExpiryCache {
     ) -> Option<LoginExpiry> {
         let mut entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((at, value)) = entries.get(identifier) {
-            let stale_token = value.access.is_some_and(|t| t <= unix_now);
-            if now.duration_since(*at) < MAX_AGE && !stale_token {
-                return Some(*value);
+            let stale_token = value.is_some_and(|v| v.access.is_some_and(|t| t <= unix_now));
+            let max_age = if value.is_some() {
+                MAX_AGE
+            } else {
+                FAILED_MAX_AGE
+            };
+            if now.duration_since(*at) < max_age && !stale_token {
+                return *value;
             }
         }
-        let value = fetch()?;
+        let value = fetch();
         entries.insert(identifier.to_owned(), (now, value));
-        Some(value)
+        value
     }
 
     /// Drop every identity that is not in `keep`.
@@ -196,6 +205,19 @@ ext auth client[primary]: name[keycloak]\n\tclient_id[ziti]\n\tprovider[https://
         assert_eq!(cache.get("a", t0 + MAX_AGE, 1000, || Some(new)), Some(new));
         cache.get("b", t0, 1000, || Some(old));
         assert_eq!(cache.get("b", t0, 2000, || Some(new)), Some(new));
+    }
+
+    #[test]
+    fn cache_retries_a_failed_call_only_after_its_max_age() {
+        let cache = ExpiryCache {
+            entries: Mutex::new(HashMap::new()),
+        };
+        let t0 = Instant::now();
+        assert_eq!(cache.get("a", t0, 0, || None), None);
+        let soon = cache.get("a", t0 + Duration::from_secs(10), 0, || panic!("no fetch"));
+        assert_eq!(soon, None);
+        let v = LoginExpiry::default();
+        assert_eq!(cache.get("a", t0 + FAILED_MAX_AGE, 0, || Some(v)), Some(v));
     }
 
     #[test]

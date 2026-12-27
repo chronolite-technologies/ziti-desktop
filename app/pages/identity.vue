@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { navigateTo, useRoute, useSeoMeta } from '#imports'
 import { useTunnelStatus } from '../composables/useTunnelStatus'
-import { authText, fileName, healthBadge, mfaDueText, mfaStep } from '../health.mjs'
+import { authText, fileName, healthBadge, mfaDueText, mfaStep, shortTime } from '../health.mjs'
 import { filterServices } from '../identities.mjs'
 
 const route = useRoute()
@@ -10,7 +10,7 @@ const { status, error, loginBusy, loginButton, actionError, login, setEnabled, r
 const identity = computed(() => status.value?.identities.find(i => i.identifier === route.query.id))
 const loginEnd = computed(() => {
   const end = identity.value?.loginEndsAt
-  return end == null ? null : new Date(end * 1000).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })
+  return end == null ? null : shortTime(end * 1000)
 })
 const badge = computed(() => identity.value ? healthBadge(identity.value.health) : null)
 /** The search field shows from this many services on. */

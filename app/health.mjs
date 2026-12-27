@@ -175,3 +175,11 @@ export function mfaCodeFailure(error) {
     return null
   return text
 }
+
+/** Format a time in ms: time only for today, short date and time otherwise. */
+export function shortTime(ms, now = Date.now()) {
+  const d = new Date(ms)
+  return d.toDateString() === new Date(now).toDateString()
+    ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })
+}

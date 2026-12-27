@@ -31,3 +31,20 @@ export function filterServices(services, query) {
   return services.filter(s => [s.name, ...s.addresses.map(a => a.text), ...s.ports]
     .some(text => text.toLowerCase().includes(q)))
 }
+
+/**
+ * Return the controller address (`iss` claim) of an enrollment token for
+ * display before the enrollment, or null when the token has none. Shows only
+ * what the file claims; the daemon checks the token itself.
+ */
+export function controllerOfToken(jwt) {
+  try {
+    const payload = jwt.trim().split('.')[1]
+    const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'))
+    const url = new URL(JSON.parse(json).iss)
+    return url.protocol === 'https:' ? url.host : null
+  }
+  catch {
+    return null
+  }
+}
