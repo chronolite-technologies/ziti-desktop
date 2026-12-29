@@ -144,10 +144,7 @@ async fn start_external_login(
         restart_login(&client, &identifier, provider.as_deref())
     })
     .await?;
-    open_url(
-        &app,
-        &login::with_fresh_login(login::checked_login_url(&raw)?),
-    )
+    open_url(&app, &login::checked_login_url(&raw)?)
 }
 
 /// Longest wait for a restarted identity to offer its login again.

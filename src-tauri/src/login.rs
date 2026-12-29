@@ -21,23 +21,6 @@ pub fn checked_login_url(raw: &str) -> Result<Url, String> {
     Ok(url)
 }
 
-/// Force the identity provider to ask for the credentials again
-/// (OpenID Connect `prompt=login`), so a renewal cannot end with a plain
-/// consent click on an existing browser session. Any other `prompt` value
-/// is replaced; all other parameters stay in their order.
-pub fn with_fresh_login(mut url: Url) -> Url {
-    let kept: Vec<(String, String)> = url
-        .query_pairs()
-        .into_owned()
-        .filter(|(k, _)| k != "prompt")
-        .collect();
-    url.query_pairs_mut()
-        .clear()
-        .extend_pairs(kept)
-        .append_pair("prompt", "login");
-    url
-}
-
 /// Accept a login request from the window only for a known, active identity
 /// whose external login has expired or still runs (`refreshable`: the tunnel
 /// diagnostics hold an external auth client for it). A named provider must be
@@ -87,23 +70,6 @@ pub fn retry_until<T>(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn fresh_login_sets_prompt_login_and_keeps_other_parameters() {
-        let url =
-            Url::parse("https://idp.example/authorize?state=s&prompt=consent&code_challenge=c")
-                .unwrap();
-        let url = with_fresh_login(url);
-        let pairs: Vec<(String, String)> = url.query_pairs().into_owned().collect();
-        assert_eq!(
-            pairs,
-            vec![
-                ("state".into(), "s".into()),
-                ("code_challenge".into(), "c".into()),
-                ("prompt".into(), "login".into()),
-            ]
-        );
-    }
 
     #[test]
     fn https_url_with_host_is_accepted() {
