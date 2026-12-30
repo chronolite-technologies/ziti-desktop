@@ -2,6 +2,7 @@
 
 mod activity;
 mod atomic_file;
+mod browser;
 mod daemon;
 mod event_loop;
 mod identities;
@@ -15,6 +16,7 @@ mod pause_control;
 mod power;
 mod services;
 mod settings;
+mod start_refresh;
 mod theme;
 mod tray;
 mod view;
@@ -99,7 +101,7 @@ async fn tunnel_status() -> Result<StatusView, String> {
 }
 
 /// Start the external login of one identity and open the provider page in
-/// the default browser. The window arguments must match an active identity
+/// a new window of the default browser. The window arguments must match an active identity
 /// with an expired or running external login in a fresh status; the URL
 /// comes from the daemon and is checked first.
 #[tauri::command]
@@ -144,7 +146,74 @@ async fn start_external_login(
         restart_login(&client, &identifier, provider.as_deref())
     })
     .await?;
-    open_url(&app, &login::checked_login_url(&raw)?)
+    let url = login::checked_login_url(&raw)?;
+    if browser::open_in_new_window(url.as_str()) {
+        return Ok(());
+    }
+    open_url(&app, &url)
+}
+
+/// Longest wait for the daemon to answer after the app started.
+const START_WAIT: Duration = Duration::from_secs(60);
+/// Pause after the first daemon answer, so identities can finish loading.
+const START_SETTLE: Duration = Duration::from_secs(5);
+/// Poll interval while the app waits for the daemon or a login.
+const START_POLL: Duration = Duration::from_secs(2);
+
+/// Start the external login of every identity that has one, once after the
+/// app started; each login waits for the previous one to finish or for
+/// `OPEN_LOGIN_WINDOW` to pass.
+fn refresh_on_start(app: &AppHandle) {
+    let client = Client::new(DEFAULT_COMMAND_SOCKET);
+    let deadline = Instant::now() + START_WAIT;
+    while fresh_status(&client).is_err() {
+        if Instant::now() >= deadline {
+            return;
+        }
+        std::thread::sleep(START_POLL);
+    }
+    std::thread::sleep(START_SETTLE);
+    let Ok(status) = fresh_status(&client) else {
+        return;
+    };
+    let infos = client.list_identities().unwrap_or_default();
+    let logins = start_refresh::identities_to_refresh(&status, &infos, |id| {
+        matches!(client.login_expiry(id), Ok(Some(_)))
+    });
+    for login in logins {
+        let before = current_login(&client, &login.identifier);
+        let started = tauri::async_runtime::block_on(external_login(
+            app.clone(),
+            login.identifier.clone(),
+            login.provider,
+        ));
+        if started.is_ok() {
+            wait_for_login(&client, &login.identifier, before);
+        }
+    }
+}
+
+/// Token expiry of an authenticated identity, None for any other identity.
+fn current_login(client: &Client, identifier: &str) -> Option<ipc::expiry::LoginExpiry> {
+    let infos = client.list_identities().unwrap_or_default();
+    if !is_authenticated(&infos, identifier) {
+        return None;
+    }
+    client.login_expiry(identifier).ok().flatten()
+}
+
+/// Wait until `identifier` is authenticated with tokens other than `before`,
+/// at most `OPEN_LOGIN_WINDOW`.
+fn wait_for_login(client: &Client, identifier: &str, before: Option<ipc::expiry::LoginExpiry>) {
+    let deadline = Instant::now() + login_gate::OPEN_LOGIN_WINDOW;
+    while Instant::now() < deadline {
+        std::thread::sleep(START_POLL);
+        let now = current_login(client, identifier);
+        if now.is_some() && now != before {
+            EXPIRY_CACHE.retain(&[]);
+            return;
+        }
+    }
 }
 
 /// Longest wait for a restarted identity to offer its login again.
@@ -397,8 +466,13 @@ fn main() {
             let paused = pause_control::pause_store(app.handle())
                 .map(|s| s.is_paused())
                 .unwrap_or(false);
-            if let Ok(store) = settings_store(app.handle()) {
-                apply_notice_prefs(&store.load());
+            let saved = settings_store(app.handle())
+                .map(|s| s.load())
+                .unwrap_or_default();
+            apply_notice_prefs(&saved);
+            if saved.refresh_on_start {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || refresh_on_start(&handle));
             }
             if let Ok(dir) = app.path().app_config_dir() {
                 login_clock::LOGIN_CLOCK.attach(&dir);

@@ -58,6 +58,12 @@ async function setAutostart(on: boolean) {
       <p v-if="autostartError" class="muted">
         {{ autostartError }}
       </p>
+      <UiSwitch v-model="settings.refreshOnStart">
+        Refresh external logins at start
+      </UiSwitch>
+      <p class="muted">
+        Opens each provider login once in a new browser window, one identity after the other.
+      </p>
     </UiCard>
     <UiCard class="panel">
       <h2 class="card-title">

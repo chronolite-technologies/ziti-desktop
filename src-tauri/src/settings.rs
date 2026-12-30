@@ -1,4 +1,4 @@
-//! Window settings: theme and notice switches, stored as JSON in the app
+//! App settings: theme, notice switches and the login refresh at start, stored as JSON in the app
 //! config directory.
 //!
 //! The backend reads the file at start, so the notice switches apply before
@@ -20,6 +20,7 @@ pub struct Settings {
     pub theme: String,
     pub notify_login: bool,
     pub notify_services: bool,
+    pub refresh_on_start: bool,
 }
 
 impl Default for Settings {
@@ -28,6 +29,7 @@ impl Default for Settings {
             theme: "system".into(),
             notify_login: true,
             notify_services: true,
+            refresh_on_start: false,
         }
     }
 }
@@ -46,6 +48,7 @@ impl Settings {
                 .map_or(d.theme, str::to_owned),
             notify_login: flag("notifyLogin", d.notify_login),
             notify_services: flag("notifyServices", d.notify_services),
+            refresh_on_start: flag("refreshOnStart", d.refresh_on_start),
         }
     }
 
@@ -114,6 +117,7 @@ mod tests {
             theme: "dark".into(),
             notify_login: true,
             notify_services: false,
+            refresh_on_start: true,
         };
         store.save(&s).unwrap();
         assert_eq!(store.load(), s);
