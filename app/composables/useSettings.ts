@@ -4,12 +4,12 @@ import { ref, watch } from 'vue'
 import { applyDark, DEFAULT_SETTINGS, resolveDark } from '../settings.mjs'
 import { useSystemDark } from './useSystemDark'
 
-interface Settings { theme: string, notifyLogin: boolean, notifyServices: boolean }
+interface Settings { theme: string, notifyLogin: boolean, notifyServices: boolean, refreshOnStart: boolean }
 
 let settings: Ref<Settings> | undefined
 
 /**
- * Shared window settings: theme and notice switches. The backend loads and
+ * Shared app settings: theme, notice switches and the login refresh at start. The backend loads and
  * saves them; a change is saved only after the first load, so the defaults
  * never overwrite the saved file.
  */

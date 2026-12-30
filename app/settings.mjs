@@ -9,7 +9,7 @@ export const THEME_OPTIONS = [
 
 export const THEMES = THEME_OPTIONS.map(t => t.value)
 
-export const DEFAULT_SETTINGS = Object.freeze({ theme: 'system', notifyLogin: true, notifyServices: true })
+export const DEFAULT_SETTINGS = Object.freeze({ theme: 'system', notifyLogin: true, notifyServices: true, refreshOnStart: false })
 
 /** Return true when the window uses the dark theme. */
 export function resolveDark(theme, systemDark) {
